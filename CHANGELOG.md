@@ -30,6 +30,7 @@ All notable changes are documented here. Follows [Keep a Changelog](https://keep
 
 ### Removed
 - Prebuilt Windows dlib wheel (see README for how to install dlib)
+- Unused files from the first version: the Flask API (`app.py`), `dashboard.py`, `create_accounts.py`, `migrate_db.py`, `reset_accounts_only.py`, `email_utils.py` and the empty `gui` package
 
 ---
 

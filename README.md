@@ -166,7 +166,7 @@ python -m pytest
 python -m pytest --cov=ai --cov=api --cov=core --cov=infrastructure --cov=services
 ```
 
-Current result: **190 tests passing, 81% line coverage** of the `ai`, `api`, `core`, `infrastructure` and `services` packages. The desktop window and the dashboard are not included in that figure.
+Current result: **190 tests passing, about 80% line coverage** of the `ai`, `api`, `core`, `infrastructure` and `services` packages. The desktop window and the dashboard are not included in that figure.
 
 They cover permissions, login, attendance rules, encryption, `.env` handling and the camera session logic. The camera tests use a simulated camera and simulated faces, so they check the logic, not recognition accuracy.
 

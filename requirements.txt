@@ -24,9 +24,6 @@ fastapi>=0.111.0                 # modern async Python web framework
 uvicorn[standard]>=0.29.0        # ASGI server
 pydantic[email]>=2.6.0           # request/response validation + email validator
 
-# ---- Legacy Flask API (app.py) — kept for backward compatibility ------------
-flask>=2.3.0
-
 # ---- GUI (Tkinter is stdlib; ttkbootstrap adds theming) ---------------------
 ttkbootstrap==1.19.2
 

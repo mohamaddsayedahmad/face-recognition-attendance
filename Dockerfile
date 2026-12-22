@@ -39,7 +39,7 @@ COPY requirements.txt .
 # Server version of the requirements: OpenCV without window support, and no
 # desktop or test packages.
 RUN sed -e 's/^opencv-python==/opencv-python-headless==/' \
-        -e '/^ttkbootstrap/d' -e '/^flask/d' -e '/^pytest/d' -e '/^httpx/d' \
+        -e '/^ttkbootstrap/d' -e '/^pytest/d' -e '/^httpx/d' \
         requirements.txt > requirements-docker.txt && \
     pip wheel --no-cache-dir --wheel-dir=/wheels -r requirements-docker.txt && \
     cp requirements-docker.txt /wheels/
