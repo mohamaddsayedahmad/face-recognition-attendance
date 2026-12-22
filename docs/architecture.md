@@ -11,7 +11,7 @@
 ╔══════════════════════════════════════════════════════════════════╗
 ║                        CLIENTS                                   ║
 ║  ┌─────────────────┐  ┌─────────────────┐  ┌─────────────────┐  ║
-║  │  Tkinter GUI    │  │ Streamlit Dash  │  │  External HTTP  │  ║
+║  │  Tkinter GUI *  │  │ Streamlit Dash  │  │  External HTTP  │  ║
 ║  │ (Desktop App)   │  │ (Web Analytics) │  │   (REST Calls)  │  ║
 ║  └────────┬────────┘  └────────┬────────┘  └────────┬────────┘  ║
 ╚═══════════╪════════════════════╪════════════════════╪════════════╝
@@ -75,6 +75,9 @@
 ║  └───────────────────┘  └──────────────────┘  └───────────────┘   ║
 ╚══════════════════════════════════════════════════════════════════╝
 ```
+
+\* The desktop app does not go through FastAPI. It uses `database.py` for the
+same SQLite file and `ai/camera_loop.py` for the camera session.
 
 ---
 
@@ -170,8 +173,8 @@ Actor         GUI Thread          Camera Thread          Database
   │  Click        │                     │                   │
   │ "Start Att."  │                     │                   │
   │──────────────►│                     │                   │
-  │               │  load_enrolled_     │                   │
-  │               │  face_data()        │                   │
+  │               │  load_known_        │                   │
+  │               │  faces()            │                   │
   │               │────────────────────────────────────────►│
   │               │◄────────────────────────────────────────│
   │               │  KnownFaceStore     │                   │
@@ -188,12 +191,12 @@ Actor         GUI Thread          Camera Thread          Database
   │               │                     │ │  → recognize    │
   │               │                     │ │  → liveness     │
   │               │                     │ │                 │
-  │               │                     │ │ if new sign-in: │
+  │               │                     │ │ after a blink:  │
   │               │                     │ │  sign_in_cb()  ►│ INSERT attendance
   │               │                     │ │◄────────────────│
   │               │                     │ └─────────────────┤
   │               │                     │                   │
-  │  Press Q      │                     │                   │
+  │  Stop or Q    │                     │                   │
   │──────────────►│                     │                   │
   │               │  set stop_event     │                   │
   │               │────────────────────►│                   │
@@ -269,4 +272,7 @@ Camera Frame
 
           composite = 0.60 × blink + 0.25 × texture + 0.15 × motion
           is_live = (blink_count ≥ 1) AND (composite ≥ 0.50)
+
+          One blink already scores 0.60, so the blink decides the result.
+          Texture and motion only change the reported confidence.
 ```

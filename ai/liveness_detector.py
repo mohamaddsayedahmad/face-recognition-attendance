@@ -5,7 +5,7 @@ Problem: without liveness detection, any printed photograph held in front
 of the camera will be recognised and mark attendance. This defeats the entire
 purpose of a face attendance system.
 
-This module implements TWO complementary liveness signals:
+This module implements three complementary liveness signals:
 
 1. EYE ASPECT RATIO (EAR) BLINK DETECTION
    Based on the landmark paper:
@@ -22,12 +22,9 @@ This module implements TWO complementary liveness signals:
    Implementation uses dlib's 68-point facial landmark predictor via the
    face_recognition library's face_landmarks() function.
 
-2. TEXTURE ANALYSIS (LBP-BASED)
-   Local Binary Patterns on the face crop measure micro-texture.
-   A printed photograph has regular, flat texture characteristic of paper.
-   A live face has the complex, irregular micro-texture of skin.
-   We use a simple frequency-domain sharpness proxy as a lightweight
-   substitute when dlib landmarks are unavailable.
+2. TEXTURE ANALYSIS
+   Laplacian variance of the face crop. A printed photograph tends to look
+   flatter than real skin. A weak signal that only affects the confidence score.
 
 3. MOTION CONSISTENCY CHECK
    The face region's optical flow between consecutive frames is measured.
@@ -35,7 +32,7 @@ This module implements TWO complementary liveness signals:
    micro-movements (breathing, head sway).
    This is an additional signal, not a standalone test.
 
-IMPORTANT LIMITATIONS (stated openly for academic honesty):
+IMPORTANT LIMITATIONS:
 - This is a *passive* liveness check. It does not require user interaction
   (no "please blink now" prompt). Active liveness (challenge-response) is
   more robust but degrades UX.
@@ -45,11 +42,6 @@ IMPORTANT LIMITATIONS (stated openly for academic honesty):
   liveness SDKs (FaceTec, iProov) should be evaluated.
 - This implementation targets the threat model of casual attendance proxying
   (a friend holding a photo), not adversarial attacks.
-
-Academic value:
-   Implementing and discussing liveness detection demonstrates awareness of
-   real-world security constraints in biometric systems — a topic covered in
-   graduate-level courses on computer vision and biometric security.
 """
 
 from __future__ import annotations

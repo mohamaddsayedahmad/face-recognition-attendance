@@ -1,7 +1,7 @@
 """
 FastAPI application entry point.
 
-Professional API design choices demonstrated here:
+Design choices:
 1. Versioned prefix (/api/v1) — enables non-breaking upgrades.
 2. Structured startup event — runs DB migrations once before any request.
 3. Exception handlers — converts domain exceptions to HTTP responses.
@@ -112,7 +112,6 @@ app = FastAPI(
     version="1.0.0",
     contact={
         "name": "Mohamad Ali Sayed Ahmad",
-        "email": "moeysayedahmad760@gmail.com",
     },
     lifespan=lifespan,
 )

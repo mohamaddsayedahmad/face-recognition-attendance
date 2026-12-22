@@ -12,12 +12,19 @@ Planned improvements and deferred work items.
 - Add `IAuditLogRepository` interface to `core/interfaces.py`
 - Implement `SQLiteAuditLogRepository` in `infrastructure/database/audit_repo.py`
 - Wire into `AuthService.create_account()`, `AttendanceService.finalize_session()`, and `NotificationService`
-- **Deferred**: explicitly scoped out of the current hardening pass
 
 ### Student Self-Service Endpoints
-- `GET /api/v1/students/me/attendance` — student views own attendance history
 - `GET /api/v1/students/me/courses` — student views enrolled courses
-- Currently the `student` role exists in RBAC but has no self-service endpoints
+- Students can already read their own records through `GET /api/v1/attendance/`
+
+---
+
+### Recognition Benchmark
+- Measure accuracy, false accepts and false rejects with `ai/metrics.py` on a labelled dataset
+- Tune the 0.50 match threshold and the blink settings from the results
+
+### Multi-Encoding Registration
+- Connect `ai/face_encoder.py` to registration so each student keeps several quality-checked encodings
 
 ---
 
@@ -48,14 +55,6 @@ Planned improvements and deferred work items.
 ### OpenTelemetry Tracing
 - Instrument FastAPI routes with OTEL spans
 - Export to Jaeger or OTLP endpoint via `opentelemetry-sdk`
-
-### `process_recognized_face` Integration Test
-- `services/attendance_service.py` lines 174–197 are uncovered because they require a live `face_recognition` import
-- Add a test that mocks `face_recognition.face_distance` at the module level and exercises the sign-in side-effect path
-
-### Docker Image Size Reduction
-- The current multi-stage Dockerfile still installs build tools in the runtime image
-- Move all dlib compilation to the builder stage; copy only compiled `.so` files to runtime
 
 ### CI Pipeline
 - Add a GitHub Actions workflow: `pytest --cov` + `bandit -r .` + `pip-audit` on every push

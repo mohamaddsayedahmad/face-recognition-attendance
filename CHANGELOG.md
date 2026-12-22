@@ -6,6 +6,35 @@ All notable changes are documented here. Follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Security
+- Students can only read their own attendance records (previously all records)
+- Teachers can only act on courses assigned to them, and cannot enroll students under another teacher
+- `.env.example` no longer contains placeholder secrets that would be accepted as real ones
+
+### Added
+- `.env` is loaded automatically by the API, the dashboard and the desktop app
+- The desktop app requires a blink before signing a student in
+- The Stop button in the desktop app stops the camera
+- Tests for access control, settings, shared logins, the camera session and `/health`
+
+### Changed
+- The desktop app and the API use the same encryption key, database file and password hashing
+- `database.py` no longer creates tables when it is imported
+- Docker uses one server-only requirements list and has a separate dashboard health check
+
+### Fixed
+- Logging in through the API no longer locks the account out of the desktop app
+- Student accounts with an older password hash can log in through the API
+- The dashboard no longer shows an error after a successful enrollment
+- Liveness is tracked per student instead of per position on the screen
+
+### Removed
+- Prebuilt Windows dlib wheel (see README for how to install dlib)
+
+---
+
+## [1.1.0] (2026-05-25)
+
 ### Added
 - `GET /health` endpoint — probes SQLite with `SELECT 1`; returns `200 ok` or `503 degraded`
 - JSON structured logging via `_JsonFormatter`; all request middleware emits structured `extra={}` fields
@@ -21,9 +50,8 @@ All notable changes are documented here. Follows [Keep a Changelog](https://keep
   - `test_notification_service.py` — 8 tests covering absent notifications and deduplication
   - `test_registration_service.py` — 9 tests covering validation and face_recognition mocking
   - `test_auth_service.py` — added transparent PBKDF2 rehash test
-  - `test_admin_api.py` — password policy enforcement at API boundary
+  - `test_register_teacher_api.py` — password policy enforcement at API boundary
   - `test_teacher_api.py` — scoped data isolation between teachers
-  - `test_health_api.py` — `/health` happy path and DB-failure 503
 
 ### Changed
 - Docker `HEALTHCHECK` URL updated from `/` to `/health`
@@ -43,7 +71,7 @@ All notable changes are documented here. Follows [Keep a Changelog](https://keep
 
 ---
 
-## [1.0.0] — 2025-05 (Initial Release)
+## [1.0.0] (2026-05-15), initial release
 
 ### Added
 - Clean Architecture scaffolding: `core/`, `infrastructure/`, `services/`, `api/`, `ai/`, `dashboard/`

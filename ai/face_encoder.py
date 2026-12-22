@@ -1,5 +1,9 @@
 """
-Face encoding module — production-grade face registration pipeline.
+Face encoding module — multi-encoding face registration pipeline.
+
+STATUS: implemented and unit-tested, but not connected to registration yet. The
+app currently stores one averaged encoding per student (see
+services/registration_service.py and registration.py).
 
 Key improvements over the original registration.py average-encoding approach:
 
@@ -28,11 +32,6 @@ Key improvements over the original registration.py average-encoding approach:
    the centroid is in the top 25th percentile are flagged as outliers and
    optionally excluded. This handles images where the detector picked up the
    wrong face, a mirror reflection, or a printed photo.
-
-Academic value:
-   This demonstrates knowledge of face recognition pipeline design, image
-   quality assessment, and statistical outlier rejection — topics from
-   computer vision and machine learning research literature.
 """
 
 from __future__ import annotations

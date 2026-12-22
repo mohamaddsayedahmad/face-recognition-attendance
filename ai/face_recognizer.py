@@ -1,5 +1,5 @@
 """
-Face recogniser — production-grade 1:N identification with confidence scoring.
+Face recogniser — 1:N identification with confidence scoring.
 
 Key improvements over the original attendance.py tolerance=0.5 approach:
 
@@ -34,11 +34,6 @@ Key improvements over the original attendance.py tolerance=0.5 approach:
 5. FACE LOCATION CACHING
    Recognised UIDs are cached with a TTL. A student already signed in will
    show their name label without re-running recognition for every frame.
-
-Academic value:
-   Demonstrates knowledge of nearest-neighbor search in metric spaces,
-   operating point selection on ROC curves, and real-time system design
-   trade-offs — core computer vision and ML engineering topics.
 """
 
 from __future__ import annotations
