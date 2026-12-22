@@ -10,6 +10,7 @@ Important: uses ONE Tk root. Extra windows (login) are Toplevel windows.
 Creating multiple Tk() roots can cause the app to not show or behave oddly.
 """
 
+import logging
 import threading
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
@@ -266,6 +267,7 @@ class AttendanceGUI(tb.Window if USE_BOOTSTRAP else tk.Tk):
         self.courses_map: Dict[str, int] = {}
         self._reg_course_ids: List[int] = []
         self.att_thread: Optional[threading.Thread] = None
+        self.att_stop_event = threading.Event()
         self.data_selected_course_id: Optional[int] = None
         if self.role in ("teacher", "admin"):
             self._toggle_records_auto_refresh()
@@ -388,7 +390,7 @@ class AttendanceGUI(tb.Window if USE_BOOTSTRAP else tk.Tk):
         if self.att_thread is not None and self.att_thread.is_alive():
             messagebox.showwarning(
                 "Session Running",
-                "Stop the camera session first (press 'q' in the OpenCV window) before logging out."
+                "Stop the camera session first (Stop Camera button) before logging out."
             )
             return
 
@@ -1245,7 +1247,7 @@ class AttendanceGUI(tb.Window if USE_BOOTSTRAP else tk.Tk):
 
         brow = ttk.Frame(cam); brow.pack(fill="x")
         self.start_btn = ttk.Button(brow, text="▶ Start Face ID & Attend", command=self._start_attendance)
-        self.stop_btn = ttk.Button(brow, text="⏹ Stop (press 'q' in video)", command=self._stop_attendance_hint, state="disabled")
+        self.stop_btn = ttk.Button(brow, text="⏹ Stop Camera", command=self._stop_attendance, state="disabled")
         self.start_btn.pack(side="left", fill="x", expand=True, padx=(0, 4))
         self.stop_btn.pack(side="right", fill="x", expand=True, padx=(4, 0))
 
@@ -1412,7 +1414,11 @@ class AttendanceGUI(tb.Window if USE_BOOTSTRAP else tk.Tk):
 
     def _run_att_thread(self, course_id: int):
         try:
-            run_attendance_system(course_id, teacher_account_id=int(self.account_id) if self.role=='teacher' and self.account_id else None)
+            run_attendance_system(
+                course_id,
+                teacher_account_id=int(self.account_id) if self.role == 'teacher' and self.account_id else None,
+                stop_event=self.att_stop_event,
+            )
         except Exception:
             tb = traceback.format_exc()
             # Log crash to a file so you can inspect it later
@@ -1494,6 +1500,7 @@ class AttendanceGUI(tb.Window if USE_BOOTSTRAP else tk.Tk):
         self.stop_btn.config(state="normal")
         self._update_status(f"Started attendance for: {ckey}", COLOR_SUCCESS)
 
+        self.att_stop_event = threading.Event()
         self.att_thread = threading.Thread(
             target=self._run_att_thread,
             args=(course_id,),
@@ -1501,8 +1508,11 @@ class AttendanceGUI(tb.Window if USE_BOOTSTRAP else tk.Tk):
         )
         self.att_thread.start()
 
-    def _stop_attendance_hint(self):
-        messagebox.showinfo("How to Stop", "Click the OpenCV window and press 'q' to stop the camera.")
+    def _stop_attendance(self):
+        """Ask the camera thread to finish; it signs students out and re-enables Start."""
+        self.att_stop_event.set()
+        self.stop_btn.config(state="disabled")
+        self._update_status("Stopping camera...", COLOR_INFO)
 
     def _end_session_finalize(self):
         # Avoid finalizing while the camera thread is running
@@ -1510,7 +1520,7 @@ class AttendanceGUI(tb.Window if USE_BOOTSTRAP else tk.Tk):
             if self.att_thread is not None and self.att_thread.is_alive():
                 messagebox.showwarning(
                     "Camera Running",
-                    "Stop the camera first (press 'q' in the OpenCV window), then click End Session."
+                    "Stop the camera first (Stop Camera button), then click End Session."
                 )
                 return
         except Exception:
@@ -2210,6 +2220,7 @@ class AttendanceGUI(tb.Window if USE_BOOTSTRAP else tk.Tk):
 
 
 def main():
+    logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
     try:
         # Ensure DB schema + default accounts exist
         try:

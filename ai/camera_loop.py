@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from typing import Callable, Dict, Optional, Set
 
 import numpy as np
@@ -41,6 +42,8 @@ from ai.face_recognizer import CameraSession, FaceRecognizer, KnownFaceStore
 from ai.liveness_detector import LivenessDetector, LivenessState
 
 logger = logging.getLogger(__name__)
+
+MAX_FAILED_READS = 60  # about 3 seconds without an image
 
 # ---- Camera open helper (robust, tries multiple indices and backends) -------
 
@@ -122,9 +125,10 @@ def run_attendance_loop(
     session = CameraSession(store=store, course_id=course_id, recognizer=recognizer)
     liveness = LivenessDetector() if enable_liveness else None
 
-    # Per-face liveness state; keyed by coarse bbox position string
+    # Liveness state per student. Keying by identity rather than position means a
+    # blink by one person can never confirm someone else's photo held in the same spot.
     liveness_states: Dict[str, LivenessState] = {}
-    liveness_confirmed: Set[str] = set()   # UIDs whose liveness is confirmed
+    failed_reads = 0
 
     cap = _open_camera()
     logger.info(
@@ -140,8 +144,12 @@ def run_attendance_loop(
 
             ret, frame = cap.read()
             if not ret or frame is None or frame.size == 0:
-                logger.warning("Frame read failed — retrying...")
+                failed_reads += 1
+                if failed_reads >= MAX_FAILED_READS:
+                    raise RuntimeError("The camera stopped sending images. Check that it is connected.")
+                time.sleep(0.05)
                 continue
+            failed_reads = 0
 
             results = session.process_frame(frame)
 
@@ -150,41 +158,34 @@ def run_attendance_loop(
                     continue
 
                 uid = result.student_uid
-                bbox_key = f"{result.face_bbox[0]//64},{result.face_bbox[2]//64}"
+                if uid in session.signed_in_uids:
+                    continue
 
                 # ---- Liveness gate ----------------------------------------
-                if enable_liveness and uid not in liveness_confirmed:
-                    if bbox_key not in liveness_states:
-                        liveness_states[bbox_key] = LivenessState()
-                    ls = liveness_states[bbox_key]
-                    liveness.update(ls, frame, result.face_bbox)
+                if liveness is not None:
+                    state = liveness_states.setdefault(uid, LivenessState())
+                    liveness.update(state, frame, result.face_bbox)
+                    if not state.is_live:
+                        continue  # no sign-in until a blink is seen
 
-                    if ls.is_live:
-                        liveness_confirmed.add(uid)
-                        logger.info(
-                            "Liveness confirmed for %s (%s) — signing in",
-                            uid, result.name,
-                        )
-                    else:
-                        continue  # hold off sign-in until liveness is confirmed
-
-                # ---- Sign in ----------------------------------------------
-                if result.is_new_sign_in:
-                    logger.info(
-                        "Sign-in: %s (%s) course=%d confidence=%.2f",
-                        uid, result.name, course_id, result.confidence,
-                    )
-                    try:
-                        sign_in_callback(uid, result.name)
-                    except Exception as exc:
-                        logger.error("sign_in_callback failed for %s: %s", uid, exc)
+                # ---- Sign in (once, and only if it was saved) --------------
+                try:
+                    sign_in_callback(uid, result.name)
+                except Exception as exc:
+                    logger.error("sign_in_callback failed for %s: %s", uid, exc)
+                    continue
+                session.mark_signed_in(uid)
+                logger.info(
+                    "Sign-in: %s (%s) course=%d confidence=%.2f",
+                    uid, result.name, course_id, result.confidence,
+                )
 
             annotated = session.draw_annotations(frame, results)
 
             # Liveness status overlay
             if enable_liveness:
                 for result in results:
-                    if result.is_known and result.student_uid not in liveness_confirmed:
+                    if result.is_known and result.student_uid not in session.signed_in_uids:
                         top, right, bottom, left = result.face_bbox
                         cv2.putText(
                             annotated, "BLINK TO CONFIRM",

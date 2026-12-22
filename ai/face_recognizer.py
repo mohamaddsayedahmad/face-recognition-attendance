@@ -69,7 +69,6 @@ class RecognitionResult:
     confidence: float                # 0–1; higher is more confident
     best_distance: float             # raw Euclidean distance
     face_bbox: Tuple[int, int, int, int]  # (top, right, bottom, left) in full-res coords
-    is_new_sign_in: bool = False     # True if this frame triggered a sign-in
 
     @property
     def is_known(self) -> bool:
@@ -265,6 +264,14 @@ class CameraSession:
     def signed_in_uids(self) -> Set[str]:
         return frozenset(self._signed_in)
 
+    def mark_signed_in(self, student_uid: str) -> None:
+        """
+        Record a completed sign-in. Called by the camera loop only after the
+        liveness check has passed and the sign-in was saved; recognising a face
+        is not enough on its own.
+        """
+        self._signed_in.add(student_uid)
+
     def process_frame(
         self, frame_bgr: np.ndarray
     ) -> List[RecognitionResult]:
@@ -315,18 +322,12 @@ class CameraSession:
             uid, name, conf, dist = self._recognizer.identify(probe, self._store)
             self._cache.set(bbox_full, (uid, name, conf, dist))
 
-            is_new = False
-            if uid and uid not in self._signed_in:
-                is_new = True
-                self._signed_in.add(uid)
-
             results.append(RecognitionResult(
                 student_uid=uid,
                 name=name if uid else "Unknown",
                 confidence=conf,
                 best_distance=dist,
                 face_bbox=bbox_full,
-                is_new_sign_in=is_new,
             ))
 
         return results
