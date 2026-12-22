@@ -6,9 +6,11 @@
 #   Stage 2 (runtime): copy compiled wheels into a slim image.
 #
 # Why multi-stage?
-#   dlib requires cmake, boost, and a C++ compiler (~1.5 GB of build tools).
-#   The runtime image needs none of these — dropping build tools reduces the
-#   final image from ~3 GB to ~900 MB and eliminates unnecessary attack surface.
+#   dlib has to be compiled with cmake and a C++ compiler. The runtime image
+#   does not need those tools, so leaving them out keeps it smaller.
+#
+# The container runs the API and the dashboard. The desktop app (camera and
+# window) runs directly on Windows/Linux, not in Docker.
 #
 # Build:
 #   docker build -t attendance-system:latest .
@@ -21,33 +23,32 @@
 # =============================================================================
 
 # ---- Stage 1: builder -------------------------------------------------------
-FROM python:3.11-slim AS builder
+FROM python:3.11-slim-bookworm AS builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential \
         cmake \
         libopenblas-dev \
         liblapack-dev \
-        libx11-dev \
-        libatlas-base-dev \
-        libgtk-3-dev \
-        pkg-config \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /build
 
 COPY requirements.txt .
 
-# Build wheels into a local directory so the runtime stage can install them
-# without re-downloading or re-compiling.
-RUN pip install --upgrade pip && \
-    pip wheel --no-cache-dir --wheel-dir=/wheels -r requirements.txt
+# Server version of the requirements: OpenCV without window support, and no
+# desktop or test packages.
+RUN sed -e 's/^opencv-python==/opencv-python-headless==/' \
+        -e '/^ttkbootstrap/d' -e '/^flask/d' -e '/^pytest/d' -e '/^httpx/d' \
+        requirements.txt > requirements-docker.txt && \
+    pip wheel --no-cache-dir --wheel-dir=/wheels -r requirements-docker.txt && \
+    cp requirements-docker.txt /wheels/
 
 
 # ---- Stage 2: runtime -------------------------------------------------------
-FROM python:3.11-slim AS runtime
+FROM python:3.11-slim-bookworm AS runtime
 
-LABEL maintainer="Mohamad Ali Sayed Ahmad <moeysayedahmad760@gmail.com>" \
+LABEL maintainer="Mohamad Ali Sayed Ahmad" \
       description="AI Face Recognition Attendance System" \
       version="1.0.0"
 
@@ -55,11 +56,7 @@ LABEL maintainer="Mohamad Ali Sayed Ahmad <moeysayedahmad760@gmail.com>" \
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libopenblas0 \
         liblapack3 \
-        libgl1 \
         libglib2.0-0 \
-        libsm6 \
-        libxext6 \
-        libxrender1 \
     && rm -rf /var/lib/apt/lists/*
 
 # Non-root user for security
@@ -67,17 +64,17 @@ RUN useradd --create-home --shell /bin/bash attendance
 WORKDIR /app
 
 # Install from pre-built wheels (no compiler needed).
-# Uses opencv-python-headless (no display server in container).
-# Test-only deps (pytest, httpx, etc.) are intentionally omitted.
 COPY --from=builder /wheels /wheels
 RUN pip install --no-cache-dir --no-index --find-links=/wheels \
-        fastapi uvicorn pydantic PyJWT cryptography slowapi \
-        numpy face-recognition opencv-python-headless \
-        pandas openpyxl Pillow streamlit requests flask ttkbootstrap \
+        -r /wheels/requirements-docker.txt \
     && rm -rf /wheels
 
 # Copy application source (respect .dockerignore)
 COPY --chown=attendance:attendance . .
+
+# Writable folder for the database. A new named volume mounted here inherits
+# this ownership, so the non-root user can write to it.
+RUN mkdir -p /app/data && chown attendance:attendance /app/data
 
 USER attendance
 

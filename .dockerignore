@@ -49,3 +49,9 @@ startup_error.log
 
 # Documentation build artefacts
 docs/_build/
+
+# Not needed at runtime
+*.whl
+docs/
+*.md
+data/

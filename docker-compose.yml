@@ -20,8 +20,6 @@
 #   - Add a reverse proxy (nginx/Caddy) in front for TLS termination.
 # =============================================================================
 
-version: "3.9"
-
 services:
 
   # ---- FastAPI backend ------------------------------------------------------
@@ -40,8 +38,8 @@ services:
       - attendance_data:/app/data
     environment:
       - ATTENDANCE_DB_PATH=/app/data/attendance.db
-      - ATTENDANCE_FERNET_KEY=${ATTENDANCE_FERNET_KEY}
-      - ATTENDANCE_JWT_SECRET=${ATTENDANCE_JWT_SECRET}
+      - ATTENDANCE_FERNET_KEY=${ATTENDANCE_FERNET_KEY:?set it in .env}
+      - ATTENDANCE_JWT_SECRET=${ATTENDANCE_JWT_SECRET:?set it in .env}
       - ATTENDANCE_TOKEN_EXPIRE_MINUTES=${ATTENDANCE_TOKEN_EXPIRE_MINUTES:-60}
       - ATTENDANCE_SMTP_HOST=${ATTENDANCE_SMTP_HOST:-}
       - ATTENDANCE_SMTP_PORT=${ATTENDANCE_SMTP_PORT:-587}
@@ -73,6 +71,14 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    healthcheck:
+      # Replaces the image's API health check, which would always fail here
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
     command: >
       python -m streamlit run dashboard/streamlit_app.py
       --server.port 8501
