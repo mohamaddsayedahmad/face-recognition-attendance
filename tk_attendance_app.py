@@ -267,6 +267,7 @@ class AttendanceGUI(tb.Window if USE_BOOTSTRAP else tk.Tk):
         self.courses_map: Dict[str, int] = {}
         self._reg_course_ids: List[int] = []
         self.att_thread: Optional[threading.Thread] = None
+        self.att_error: Optional[str] = None
         self.att_stop_event = threading.Event()
         self.data_selected_course_id: Optional[int] = None
         if self.role in ("teacher", "admin"):
@@ -1429,41 +1430,28 @@ class AttendanceGUI(tb.Window if USE_BOOTSTRAP else tk.Tk):
             except Exception:
                 pass
 
-            # Show a readable error snippet (last lines) without forcing you to open the log
-            snippet_lines = tb.strip().splitlines()[-18:]
-            snippet = "\n".join(snippet_lines)
+            self.att_error = "\n".join(tb.strip().splitlines()[-18:])
 
-            def _show_error():
-                messagebox.showerror(
-                    "Attendance Error",
-                    "Camera session crashed.\n\n"
-                    "Details (last lines):\n" + snippet + "\n\n"
-                    f"Full log: {LOG_PATH}"
-                )
+    def _watch_att_thread(self):
+        """
+        Runs on the main thread while a camera session is active. Tkinter widgets
+        must not be touched from the camera thread, so the result is handled here.
+        """
+        if self.att_thread is not None and self.att_thread.is_alive():
+            self.after(200, self._watch_att_thread)
+            return
 
-            # Tkinter UI must run on the main thread
-            try:
-                self.after(0, _show_error)
-            except Exception:
-                try:
-                    _show_error()
-                except Exception:
-                    pass
-        finally:
-            # Re-enable buttons safely (main thread)
-            def _restore_buttons():
-                try:
-                    self.start_btn.config(state="normal")
-                    self.stop_btn.config(state="disabled")
-                except Exception:
-                    pass
+        self.start_btn.config(state="normal")
+        self.stop_btn.config(state="disabled")
+        self._update_status("Attendance session ended", COLOR_INFO)
+        if self.att_error:
+            messagebox.showerror(
+                "Attendance Error",
+                "Camera session crashed.\n\n"
+                "Details (last lines):\n" + self.att_error + "\n\n"
+                f"Full log: {LOG_PATH}"
+            )
 
-            try:
-                self.after(0, _restore_buttons)
-            except Exception:
-                _restore_buttons()
-
-            self._update_status("Attendance session ended", COLOR_INFO)
     def _start_attendance(self):
         ckey = self.course_combo.get().strip()
         if not ckey:
@@ -1501,12 +1489,14 @@ class AttendanceGUI(tb.Window if USE_BOOTSTRAP else tk.Tk):
         self._update_status(f"Started attendance for: {ckey}", COLOR_SUCCESS)
 
         self.att_stop_event = threading.Event()
+        self.att_error = None
         self.att_thread = threading.Thread(
             target=self._run_att_thread,
             args=(course_id,),
             daemon=True
         )
         self.att_thread.start()
+        self._watch_att_thread()
 
     def _stop_attendance(self):
         """Ask the camera thread to finish; it signs students out and re-enables Start."""
