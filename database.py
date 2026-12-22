@@ -73,14 +73,17 @@ from email.message import EmailMessage
 from typing import List, Dict, Optional, Tuple
 from datetime import datetime
 
-# Always create/use the DB next to this file (avoids "where is my DB?" issues)
-DB_PATH = os.path.join(os.path.dirname(__file__), "attendance.db")
+from infrastructure.database.connection import get_db_path
+from infrastructure.settings import load_env
+
+# Same settings and same database file as the API (ATTENDANCE_DB_PATH).
+load_env()
 
 
 # ---------------- basic connection & init ----------------
 
 def _get_conn() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(get_db_path())
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
     return conn
@@ -697,13 +700,13 @@ def init_db() -> None:
     conn.commit()
     conn.close()
 
+    # Bring the schema up to the same version as the API
+    from infrastructure.database.migrator import run_migrations
+    run_migrations()
+
     # Ensure default accounts exist (after tables exist)
     ensure_default_admin()
     ensure_default_teacher()
-
-
-# Run init when module is imported
-init_db()
 
 
 # ---------------- user helpers ----------------

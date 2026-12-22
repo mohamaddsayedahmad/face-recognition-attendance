@@ -15,6 +15,9 @@ cryptography>=41.0.0             # Fernet encryption for biometric data
 PyJWT>=2.8.0                     # JWT access tokens for FastAPI
 slowapi>=0.1.9                   # rate limiting for FastAPI (brute-force protection)
 
+# ---- Configuration ----------------------------------------------------------
+python-dotenv>=1.0.0             # loads settings from .env
+
 # ---- FastAPI stack -----------------------------------------------------------
 fastapi>=0.111.0                 # modern async Python web framework
 uvicorn[standard]>=0.29.0        # ASGI server

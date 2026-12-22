@@ -16,7 +16,7 @@ Design decisions:
 4. Foreign key enforcement is ON by default (SQLite defaults it OFF).
 
 5. DB path is resolved from the ATTENDANCE_DB_PATH env var, falling back to
-   the attendance.db file next to the database package.
+   attendance.db in the project root.
 """
 
 from __future__ import annotations
@@ -26,15 +26,16 @@ import sqlite3
 from contextlib import contextmanager
 from typing import Generator
 
-_DEFAULT_DB = os.path.normpath(
-    os.path.join(os.path.dirname(__file__), "..", "..", "attendance.db")
-)
+_PROJECT_ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 
 def get_db_path() -> str:
     # Read at call-time so that tests can override ATTENDANCE_DB_PATH via
     # monkeypatch/os.environ after the module has been imported.
-    return os.path.normpath(os.getenv("ATTENDANCE_DB_PATH", _DEFAULT_DB))
+    # Relative paths are resolved from the project root so that the API and the
+    # desktop app always open the same file, whatever folder they start from.
+    path = os.getenv("ATTENDANCE_DB_PATH", "").strip() or "attendance.db"
+    return os.path.normpath(os.path.join(_PROJECT_ROOT, path))
 
 
 def _make_connection() -> sqlite3.Connection:

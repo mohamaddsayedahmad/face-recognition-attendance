@@ -27,6 +27,9 @@ import pytest
 
 from cryptography.fernet import Fernet
 
+# Tests must never read a developer's private .env file.
+os.environ["ATTENDANCE_SKIP_DOTENV"] = "1"
+
 # ---- Deterministic test encryption key ------------------------------------
 TEST_FERNET_KEY = Fernet.generate_key()
 

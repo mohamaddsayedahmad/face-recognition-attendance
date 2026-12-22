@@ -1,20 +1,16 @@
-from cryptography.fernet import Fernet
-import os
+"""
+Face-data encryption for the desktop app.
 
-KEY_FILE = 'secret.key'
+Delegates to the same service as the API, so both use one key:
+ATTENDANCE_FERNET_KEY if set, otherwise the local secret.key file.
+"""
 
-def load_key():
-    if not os.path.exists(KEY_FILE):
-        key = Fernet.generate_key()
-        with open(KEY_FILE, 'wb') as f:
-            f.write(key)
-    with open(KEY_FILE, 'rb') as f:
-        return f.read()
+from infrastructure.security.encryption import get_encryption_service
 
-def encrypt_data(data):
-    cipher = Fernet(load_key())
-    return cipher.encrypt(data.encode())
 
-def decrypt_data(data):
-    cipher = Fernet(load_key())
-    return cipher.decrypt(data).decode()
+def encrypt_data(data: str) -> bytes:
+    return get_encryption_service().encrypt(data)
+
+
+def decrypt_data(data: bytes) -> str:
+    return get_encryption_service().decrypt(data)

@@ -5,9 +5,10 @@ Usage:
   python create_accounts.py
 """
 
-from database import create_account
+from database import create_account, init_db
 
 def main():
+    init_db()
     create_account("admin2", "Admin@123", "admin")
     create_account("teacher2", "Teacher@123", "teacher")
     print("Done. Accounts created/updated.")
