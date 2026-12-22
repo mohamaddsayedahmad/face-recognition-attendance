@@ -97,7 +97,7 @@ def run_attendance_loop(
     sign_out_callback: Callable[[str, str], None],  # (uid, name)
     stop_event: Optional[threading.Event] = None,
     enable_liveness: bool = True,
-    window_title: str = "AI Face Attendance — press Q to stop",
+    window_title: str = "AI Face Attendance - press Q to stop",
 ) -> Set[str]:
     """
     Run the camera-based attendance session.

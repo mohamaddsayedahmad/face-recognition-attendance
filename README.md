@@ -9,22 +9,13 @@ Final year project by Mohamad Ali Sayed Ahmad, B.Sc. Computer Science, Lebanese 
 ## Features
 
 - **Face attendance:** recognises enrolled students from the webcam and records sign-in, sign-out and duration
-- **Blink check:** a face is only signed in after a blink, so holding up a printed photo is not enough
+- **Blink check:** a face is only signed in after a blink is detected, as a basic protection against photos
 - **Session closing:** students who never signed out, or never came, are marked absent
 - **Three roles:** admin, teacher and student, enforced on the server for every request
 - **Encrypted face data:** only an encrypted 128-number face encoding is stored in the database
 - **Dashboard:** attendance rates, charts, and CSV / Excel export
 - **Absence emails:** sent once per student and session, or only logged if no mail server is set
 - **REST API** with interactive documentation at `/docs`
-
-## Screenshots
-
-<!-- SCREENSHOTS: add images to docs/screenshots/ (own face and fake names only), then replace this comment with:
-![Camera session with blink check](docs/screenshots/camera.png)
-![Dashboard overview](docs/screenshots/dashboard.png)
-![API documentation](docs/screenshots/api-docs.png)
--->
-_Coming soon._
 
 ## How it works
 
@@ -112,7 +103,7 @@ python -m streamlit run dashboard/streamlit_app.py
 
 The first start creates two demo accounts, `admin` / `admin123` and `teacher` / `teacher123`. They are for local testing only: replace them before using the system with real data.
 
-To try the camera: sign in to the desktop app as admin, create a course, register a student from a folder of clear face photos, enroll the student, then start the camera on the **Run Attendance** tab.
+To try the camera: sign in to the desktop app as admin, add a course, create a teacher account for it, register a student from a folder of clear face photos, then start the camera on the **Run Attendance** tab.
 
 ### Docker (API and dashboard)
 
@@ -173,7 +164,7 @@ They cover permissions, login, attendance rules, encryption, `.env` handling and
 ## Known limitations
 
 - **Accuracy has not been measured on a labelled dataset.** `ai/metrics.py` can calculate accuracy, false accepts and false rejects, but no benchmark has been run yet.
-- **The blink check stops printed photos, not every trick.** A video of a person blinking can pass. Texture and motion are also scored, but the blink decides the result.
+- **The blink check is basic protection, not strong anti-spoofing.** It uses one fixed eye-opening limit for everyone, so a moving or tilted photo may sometimes be read as a blink, and a video of a person blinking can pass. Texture and motion are also scored, but the blink decides the result.
 - A very quick blink can be missed on a slow computer, because the eyes must be closed for two frames in a row.
 - Each student is stored as one average encoding. `ai/face_encoder.py` can keep several quality-checked encodings per student, but registration does not use it yet.
 - The original photos stay in the folder they were registered from. Only the encoding is encrypted.

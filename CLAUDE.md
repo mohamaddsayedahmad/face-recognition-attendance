@@ -20,7 +20,7 @@ The desktop app (`tk_attendance_app.py`) uses `database.py`, `registration.py`, 
 ## Rules that are easy to break
 
 - **Settings:** `.env` is loaded by `infrastructure/settings.py`. `api/__init__.py` calls it because `api/security.py` reads the JWT secret at import time. Tests set `ATTENDANCE_SKIP_DOTENV=1`.
-- **Permissions:** any route with a `{course_id}` that teachers can call must depend on `require_course_access`. Students may only receive their own records.
+- **Permissions:** any route that reads or changes attendance or student data for a `{course_id}` must depend on `require_course_access`. Students may only receive their own records.
 - **Sign-in:** recognising a face is not a sign-in. `CameraSession.mark_signed_in()` is called only after the blink check passed and the record was saved.
 - **Tkinter:** never touch widgets from the camera thread. `_watch_att_thread` handles the result on the main thread.
 - **Database changes:** add a numbered SQL file in `infrastructure/database/migrations/`.

@@ -23,6 +23,10 @@ Planned improvements and deferred work items.
 - Measure accuracy, false accepts and false rejects with `ai/metrics.py` on a labelled dataset
 - Tune the 0.50 match threshold and the blink settings from the results
 
+### Stronger Liveness Check
+- Compare eye opening with each person's own normal instead of one fixed limit
+- Ignore changes caused by tilting a photo, and test with real printed photos
+
 ### Multi-Encoding Registration
 - Connect `ai/face_encoder.py` to registration so each student keeps several quality-checked encodings
 
