@@ -62,11 +62,6 @@ Tables:
 
 import os
 import sqlite3
-import base64
-import hashlib
-import hmac
-import re
-import secrets
 import ssl
 import smtplib
 from email.message import EmailMessage
@@ -74,6 +69,7 @@ from typing import List, Dict, Optional, Tuple
 from datetime import datetime
 
 from infrastructure.database.connection import get_db_path
+from infrastructure.security.password import HashedPassword, hash_password, verify_password
 from infrastructure.settings import load_env
 
 # Same settings and same database file as the API (ATTENDANCE_DB_PATH).
@@ -100,13 +96,6 @@ def _ensure_column(conn: sqlite3.Connection, table: str, column: str, col_def: s
     if column not in cols:
         cur.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_def};")
         conn.commit()
-
-
-# ---------------- password hashing (PBKDF2) ----------------
-# (OWASP recommends PBKDF2 as a safe option; compare_digest avoids timing leaks.)
-PBKDF2_ITERATIONS = 200_000
-PBKDF2_ALGO = "sha256"
-SALT_BYTES = 16
 
 
 def _get_table_columns(conn: sqlite3.Connection, table: str) -> set:
@@ -344,50 +333,6 @@ def _insert_email_notification(
     sql = f"INSERT INTO email_notifications ({', '.join(colnames)}) VALUES ({placeholders});"
     cur.execute(sql, values)
 
-def _b64e(b: bytes) -> str:
-    return base64.b64encode(b).decode("utf-8")
-
-
-def _decode_bytes(s: str) -> bytes:
-    """Decode stored bytes from either HEX or Base64 (legacy-safe)."""
-    if s is None:
-        return b""
-    s = str(s).strip()
-    if not s:
-        return b""
-
-    # Prefer HEX if it clearly looks like hex
-    if re.fullmatch(r"[0-9a-fA-F]+", s) and (len(s) % 2 == 0) and len(s) >= 16:
-        try:
-            return bytes.fromhex(s)
-        except Exception:
-            pass
-
-    # Then try Base64 (with/without padding)
-    try:
-        return base64.b64decode(s.encode("utf-8"), validate=True)
-    except Exception:
-        try:
-            pad = (-len(s)) % 4
-            return base64.b64decode((s + ("=" * pad)).encode("utf-8"))
-        except Exception:
-            return s.encode("utf-8", errors="ignore")
-
-
-def _b64d(s: str) -> bytes:
-    """Backward-compatible alias."""
-    return _decode_bytes(s)
-
-
-def _hash_password(password: str, salt: bytes) -> bytes:
-    return hashlib.pbkdf2_hmac(
-        PBKDF2_ALGO,
-        password.encode("utf-8"),
-        salt,
-        PBKDF2_ITERATIONS,
-    )
-
-
 def create_account(username: str, password: str, role: str, student_uid: Optional[str] = None) -> None:
     """
     Create or update an account. For student accounts, pass student_uid to link it.
@@ -396,21 +341,21 @@ def create_account(username: str, password: str, role: str, student_uid: Optiona
     cur = conn.cursor()
     now = datetime.now().isoformat(timespec="seconds")
 
-    salt = secrets.token_bytes(SALT_BYTES)
-    pw_hash = _hash_password(password, salt)
+    hashed = hash_password(password)
 
     cur.execute(
         """
-        INSERT INTO accounts(username, password_hash, salt, role, student_uid, created_at, is_active)
-        VALUES (?, ?, ?, ?, ?, ?, 1)
+        INSERT INTO accounts(username, password_hash, salt, iterations, role, student_uid, created_at, is_active)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 1)
         ON CONFLICT(username) DO UPDATE SET
             password_hash = excluded.password_hash,
             salt         = excluded.salt,
+            iterations   = excluded.iterations,
             role         = excluded.role,
             student_uid  = excluded.student_uid,
             is_active    = 1;
         """,
-        (username, _b64e(pw_hash), _b64e(salt), role, student_uid, now),
+        (username, hashed.hash_b64, hashed.salt_b64, hashed.iterations, role, student_uid, now),
     )
     conn.commit()
     conn.close()
@@ -424,7 +369,7 @@ def authenticate(username: str, password: str, role: str) -> Optional[Dict]:
     cur = conn.cursor()
     cur.execute(
         """
-        SELECT id, username, password_hash, salt, role, student_uid, is_active
+        SELECT id, username, password_hash, salt, iterations, role, student_uid, is_active
         FROM accounts
         WHERE username = ? AND role = ? AND is_active = 1
         LIMIT 1;
@@ -437,11 +382,8 @@ def authenticate(username: str, password: str, role: str) -> Optional[Dict]:
     if not row:
         return None
 
-    salt = _b64d(row["salt"])
-    expected = _b64d(row["password_hash"])
-    actual = _hash_password(password, salt)
-
-    if not hmac.compare_digest(actual, expected):
+    stored = HashedPassword(row["password_hash"], row["salt"], row["iterations"])
+    if not verify_password(password, stored):
         return None
 
     return {

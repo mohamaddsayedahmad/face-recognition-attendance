@@ -58,7 +58,7 @@ class AuthService:
             raise AuthenticationError("invalid credentials")
 
         if needs_rehash(stored):
-            self._rehash_account(account.id, password, account.username, role)
+            self._rehash_account(account, password)
 
         return account
 
@@ -110,10 +110,7 @@ class AuthService:
                 RuntimeWarning, stacklevel=2,
             )
 
-    def _rehash_account(
-        self, account_id: int, plaintext: str, username: str, role: str
-    ) -> None:
+    def _rehash_account(self, account: Account, plaintext: str) -> None:
+        # Save the full account so student_uid, name and email are kept.
         hashed = hash_password(plaintext)
-        account = Account(username=username, role=role)
-        account.id = account_id
         self._accounts.save(account, hashed.hash_b64, hashed.salt_b64)

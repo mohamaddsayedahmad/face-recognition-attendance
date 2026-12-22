@@ -42,16 +42,13 @@ def hash_password(plaintext: str) -> HashedPassword:
 
 
 def verify_password(plaintext: str, stored: HashedPassword) -> bool:
+    # _legacy_decode checks for hex first: a hex string is also valid Base64, so
+    # decoding it as Base64 would silently give the wrong bytes.
     try:
-        salt = base64.b64decode(stored.salt_b64)
-        expected = base64.b64decode(stored.hash_b64)
+        salt = _legacy_decode(stored.salt_b64)
+        expected = _legacy_decode(stored.hash_b64)
     except Exception:
-        # Try legacy hex encoding used by the original database.py
-        try:
-            salt = _legacy_decode(stored.salt_b64)
-            expected = _legacy_decode(stored.hash_b64)
-        except Exception:
-            return False
+        return False
 
     iterations = stored.iterations if stored.iterations else _ITERATIONS_LEGACY
     actual = hashlib.pbkdf2_hmac(_ALGO, plaintext.encode("utf-8"), salt, iterations)
