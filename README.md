@@ -17,6 +17,24 @@ Final year project by Mohamad Ali Sayed Ahmad, B.Sc. Computer Science, Lebanese 
 - **Absence emails:** sent once per student and session, or only logged if no mail server is set
 - **REST API** with interactive documentation at `/docs`
 
+## Screenshots
+
+The student names and numbers are made-up demo data. The person in the camera pictures is the author.
+
+**Camera session**
+
+| Face recognised, waiting for a blink | After the blink |
+|---|---|
+| ![Recognised face with the message BLINK TO CONFIRM](docs/screenshots/camera-blink.png) | ![Recognised face after the blink check](docs/screenshots/camera-recognised.png) |
+
+**Dashboard**
+
+![Dashboard overview with attendance figures and a trend chart](docs/screenshots/dashboard.png)
+
+**API documentation**
+
+![Interactive API documentation listing the endpoints](docs/screenshots/api-docs.png)
+
 ## How it works
 
 The project has three programs that share one SQLite database:
@@ -146,7 +164,7 @@ The full list is at `/docs` when the API is running.
 - Passwords are hashed with PBKDF2-SHA256: 600,000 iterations and a random salt per user. Older, weaker hashes are upgraded at the next API login.
 - API logins use JWT tokens that expire after 60 minutes by default.
 - SQL queries use bound parameters for all user input.
-- **This repository contains no real face photos, face data or attendance records.** Names and accounts in the tests are made up. `.env`, keys, databases and exports are excluded by `.gitignore`.
+- **This repository contains no face data or real attendance records.** The only face shown is the author's own, in the screenshots. Names and accounts in the tests are made up. `.env`, keys, databases and exports are excluded by `.gitignore`.
 
 Face data is sensitive personal data. Anyone using this with real people needs their consent and must follow local privacy law.
 
