@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Dict, List, Optional
 
 from core.entities import Course, Enrollment
-from core.exceptions import NotFoundError
+from core.exceptions import AuthorizationError, NotFoundError
 from core.interfaces import ICourseRepository, IEnrollmentRepository, IStudentRepository
 
 
@@ -57,6 +57,12 @@ class CourseService:
 
     def get_courses_for_teacher(self, teacher_account_id: int) -> List[Course]:
         return self._courses.get_for_teacher(teacher_account_id)
+
+    def ensure_teacher_assigned(self, teacher_account_id: int, course_id: int) -> None:
+        """Raise AuthorizationError unless the course is assigned to this teacher."""
+        assigned = {c.id for c in self._courses.get_for_teacher(teacher_account_id)}
+        if course_id not in assigned:
+            raise AuthorizationError("this course is not assigned to you")
 
     def assign_courses_to_teacher(
         self, teacher_account_id: int, course_ids: List[int]

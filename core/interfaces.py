@@ -97,6 +97,7 @@ class IAttendanceRepository(ABC):
         self,
         course_id: Optional[int] = None,
         teacher_account_id: Optional[int] = None,
+        student_uid: Optional[str] = None,
     ) -> List[AttendanceRecord]: ...
 
     @abstractmethod

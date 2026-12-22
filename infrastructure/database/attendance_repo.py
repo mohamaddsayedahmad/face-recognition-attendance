@@ -41,6 +41,7 @@ class SQLiteAttendanceRepository(IAttendanceRepository):
         self,
         course_id: Optional[int] = None,
         teacher_account_id: Optional[int] = None,
+        student_uid: Optional[str] = None,
     ) -> List[AttendanceRecord]:
         sql = """
             SELECT a.id, a.student_uid, a.course_id, a.date, a.sign_in_time,
@@ -58,6 +59,10 @@ class SQLiteAttendanceRepository(IAttendanceRepository):
         if course_id is not None:
             where.append("a.course_id = ?")
             params.append(int(course_id))
+
+        if student_uid is not None:
+            where.append("a.student_uid = ?")
+            params.append(student_uid)
 
         if where:
             sql += "\nWHERE " + " AND ".join(where)

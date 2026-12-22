@@ -7,7 +7,11 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
-from api.dependencies import get_course_service
+from api.dependencies import (
+    check_course_access,
+    get_course_service,
+    require_course_access,
+)
 from api.security import require_role
 from core.exceptions import NotFoundError
 from services.course_service import CourseService
@@ -79,14 +83,27 @@ def get_course(
     "/enroll",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Enroll a student in a course",
-    dependencies=[Depends(require_role("admin", "teacher"))],
 )
 def enroll_student(
     body: EnrollRequest,
+    current_user: dict = Depends(require_role("admin", "teacher")),
     svc: CourseService = Depends(get_course_service),
 ) -> None:
+    """
+    Teachers can only enroll students in their own courses, and the enrollment
+    is always recorded under their own account. Admins may set any teacher.
+    """
+    check_course_access(current_user, body.course_id, svc)
+    teacher_id = body.teacher_account_id
+    if current_user["role"] == "teacher":
+        if teacher_id not in (None, current_user["account_id"]):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You cannot enroll students under another teacher",
+            )
+        teacher_id = current_user["account_id"]
     try:
-        svc.enroll_student(body.student_uid, body.course_id, body.teacher_account_id)
+        svc.enroll_student(body.student_uid, body.course_id, teacher_id)
     except NotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
 
@@ -94,7 +111,7 @@ def enroll_student(
 @router.get(
     "/{course_id}/students",
     summary="List students enrolled in a course",
-    dependencies=[Depends(require_role("admin", "teacher"))],
+    dependencies=[Depends(require_course_access)],
 )
 def course_students(
     course_id: int,

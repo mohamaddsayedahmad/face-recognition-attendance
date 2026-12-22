@@ -14,6 +14,10 @@ from __future__ import annotations
 
 from functools import lru_cache
 
+from fastapi import Depends
+
+from api.security import require_role
+
 from infrastructure.database.account_repo import SQLiteAccountRepository
 from infrastructure.database.attendance_repo import SQLiteAttendanceRepository
 from infrastructure.database.course_repo import SQLiteCourseRepository
@@ -104,3 +108,21 @@ def get_notification_service() -> NotificationService:
         r["course"], r["enrollment"], r["attendance"],
         r["notification"], r["email"],
     )
+
+
+# ---- Course-level authorisation -------------------------------------------
+
+def check_course_access(user: dict, course_id: int, svc: CourseService) -> None:
+    """Admins may act on any course; teachers only on courses assigned to them."""
+    if user["role"] == "teacher":
+        svc.ensure_teacher_assigned(user["account_id"], course_id)
+
+
+def require_course_access(
+    course_id: int,
+    user: dict = Depends(require_role("admin", "teacher")),
+    svc: CourseService = Depends(get_course_service),
+) -> dict:
+    """FastAPI dependency for routes with a {course_id} path parameter."""
+    check_course_access(user, course_id, svc)
+    return user

@@ -52,7 +52,8 @@ def _api(method: str, path: str, **kwargs):
     try:
         r = getattr(requests, method)(url, headers=_headers(), timeout=15, **kwargs)
         if r.ok:
-            return True, r.json()
+            # Some endpoints (e.g. enroll) return 204 with an empty body.
+            return True, r.json() if r.content else None
         return False, r.json().get("detail", r.text)
     except requests.exceptions.ConnectionError:
         return False, "Cannot connect to API server. Is uvicorn running?"

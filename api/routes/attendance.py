@@ -8,7 +8,11 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 
-from api.dependencies import get_attendance_service, get_notification_service
+from api.dependencies import (
+    get_attendance_service,
+    get_notification_service,
+    require_course_access,
+)
 from api.security import get_current_user, require_role
 from core.exceptions import NotFoundError
 from services.attendance_service import AttendanceService
@@ -61,11 +65,22 @@ def list_attendance(
     current_user: dict = Depends(get_current_user),
     svc: AttendanceService = Depends(get_attendance_service),
 ) -> List[AttendanceRecordOut]:
+    """Admins see all records, teachers their own students', students only their own."""
     teacher_id = None
+    student_uid = None
     if current_user["role"] == "teacher":
         teacher_id = current_user["account_id"]
+    elif current_user["role"] == "student":
+        student_uid = current_user.get("student_uid")
+        if not student_uid:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This account is not linked to a student record",
+            )
 
-    records = svc.get_attendance(course_id=course_id, teacher_account_id=teacher_id)
+    records = svc.get_attendance(
+        course_id=course_id, teacher_account_id=teacher_id, student_uid=student_uid
+    )
     return [
         AttendanceRecordOut(
             id=r.id,
@@ -85,7 +100,7 @@ def list_attendance(
     "/stats/{course_id}",
     response_model=AttendanceStats,
     summary="Get attendance statistics for a course",
-    dependencies=[Depends(require_role("admin", "teacher"))],
+    dependencies=[Depends(require_course_access)],
 )
 def attendance_stats(
     course_id: int,
@@ -101,7 +116,7 @@ def attendance_stats(
     "/sign-in/{course_id}/{student_uid}",
     response_model=AttendanceRecordOut,
     summary="Manual sign-in",
-    dependencies=[Depends(require_role("admin", "teacher"))],
+    dependencies=[Depends(require_course_access)],
 )
 def manual_sign_in(
     course_id: int,
@@ -125,7 +140,7 @@ def manual_sign_in(
     "/sign-out/{course_id}/{student_uid}",
     response_model=Optional[AttendanceRecordOut],
     summary="Manual sign-out",
-    dependencies=[Depends(require_role("admin", "teacher"))],
+    dependencies=[Depends(require_course_access)],
 )
 def manual_sign_out(
     course_id: int,
@@ -151,7 +166,7 @@ def manual_sign_out(
     "/finalize/{course_id}",
     response_model=FinalizeResponse,
     summary="Finalize a course session (anti-proxy policy)",
-    dependencies=[Depends(require_role("admin", "teacher"))],
+    dependencies=[Depends(require_course_access)],
 )
 def finalize_session(
     course_id: int,
@@ -169,7 +184,7 @@ def finalize_session(
     "/notify-absent/{course_id}",
     response_model=NotifyResponse,
     summary="Send absence notifications for a course",
-    dependencies=[Depends(require_role("admin", "teacher"))],
+    dependencies=[Depends(require_course_access)],
 )
 def notify_absent(
     course_id: int,
@@ -183,7 +198,7 @@ def notify_absent(
 @router.get(
     "/overview/{course_id}",
     summary="Per-student attendance overview for a course",
-    dependencies=[Depends(require_role("admin", "teacher"))],
+    dependencies=[Depends(require_course_access)],
 )
 def course_overview(
     course_id: int,

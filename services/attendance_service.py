@@ -214,8 +214,9 @@ class AttendanceService:
         self,
         course_id: Optional[int] = None,
         teacher_account_id: Optional[int] = None,
+        student_uid: Optional[str] = None,
     ) -> List[AttendanceRecord]:
-        return self._attendance.get_all(course_id, teacher_account_id)
+        return self._attendance.get_all(course_id, teacher_account_id, student_uid)
 
     def get_course_overview(
         self,
